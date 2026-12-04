@@ -1,0 +1,21 @@
+{
+  "name": "Example Synth",
+  "controls": {
+    "knob1":  {"cc": 74, "channel": 1, "colour": 13, "label": "Cutoff"},
+    "knob2":  {"cc": 71, "channel": 1, "colour": 13, "label": "Resonance"},
+    "knob3":  {"cc": 76, "channel": 1, "colour": 5,  "label": "LFO Rate"},
+    "knob4":  {"cc": 77, "channel": 1, "colour": 5,  "label": "LFO Depth"},
+    "knob9":  {"cc": 91, "channel": 1, "colour": 45, "label": "Reverb"},
+    "knob10": {"cc": 93, "channel": 1, "colour": 45, "label": "Chorus"},
+    "fader1": {"cc": 73, "channel": 1, "label": "Attack"},
+    "fader2": {"cc": 75, "channel": 1, "label": "Decay"},
+    "fader3": {"cc": 79, "channel": 1, "label": "Sustain"},
+    "fader4": {"cc": 72, "channel": 1, "label": "Release"},
+    "fader8": {"cc": 7,  "channel": 1, "label": "Volume"},
+    "button1": {"cc": 64, "channel": 1, "colour": 21, "label": "Sustain"},
+    "button2": {"cc": 65, "channel": 1, "colour": 21, "toggle": true,
+                "label": "Portamento"},
+    "button9": {"cc": 80, "channel": 2, "colour": 53, "toggle": true,
+                "label": "Ch2 Toggle"}
+  }
+}
