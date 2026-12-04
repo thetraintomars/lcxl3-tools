@@ -56,8 +56,9 @@ are:
 | `colour` | 0-127, the controller's palette (see the docs) |
 | `label` | up to 15 ASCII characters, shown on the screen |
 | `toggle` | `true` for a latching button (buttons only) |
-| `relative` | `true` for a knob sending relative values (knobs only) |
+| `relative` | `true` for a knob sending relative values (knobs only): 64 plus the change, as 65 or 63 for one step |
 | `resolution` | `7` (default) or `14` for a 14-bit CC (`cc` 0-31, paired with `cc`+32) |
+| `min`, `max` | the values sent at each end of its travel (a button: off and on); 0-127, or 0-16383 at 14 bits; default the whole range |
 
 To see what's in an existing mode, including one exported from
 Components:
@@ -91,9 +92,8 @@ Components and the controller: it came back identical.
 
 ## Not yet known
 
-- Which relative encoding a relative knob sends.
-- The meaning of a control's range bytes when the range isn't the full
-  one.
+- Two bytes that have always been `00` in every record seen (see the
+  format document).
 
 `decode` keeps the raw record for any control it doesn't fully
 understand, so an export with one of those set shows it. If you work one

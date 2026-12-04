@@ -54,6 +54,18 @@ FROM_EXPORTS = [
      "4c 28 06 00 00 00 00 00 1f 00 7f 7f 00 00"),
     (0x30, {"cc": 31, "colour": 0x15, "channel": 1, "resolution": 14},
      "4c 30 06 15 03 00 10 00 1f 00 7f 7f 00 00"),
+    # Ranges: a knob 10-100, a knob 20-64, a 14-bit knob 1000-10000, a
+    # toggle button off 5 and on 120.
+    (0x10, {"cc": 102, "colour": 0x0D, "channel": 1, "min": 10, "max": 100},
+     "49 10 02 0d 00 00 00 00 66 64 0a"),
+    (0x11, {"cc": 112, "colour": 0x0D, "channel": 1, "min": 20, "max": 64},
+     "49 11 02 0d 00 00 00 00 70 40 14"),
+    (0x12, {"cc": 31, "colour": 0x05, "channel": 1, "resolution": 14,
+            "min": 1000, "max": 10000},
+     "4c 12 06 05 00 00 00 00 1f 00 10 4e 68 07"),
+    (0x32, {"cc": 15, "colour": 0x19, "channel": 1, "toggle": True,
+            "min": 5, "max": 120},
+     "49 32 02 19 03 20 10 00 0f 78 05"),
 ]
 
 
@@ -78,6 +90,10 @@ class Records(unittest.TestCase):
             m.record(0x10, cc=40, resolution=14)  # 14-bit: CC 0-31
         with self.assertRaises(ValueError):
             m.record(0x10, cc=10, resolution=8)
+        with self.assertRaises(ValueError):
+            m.record(0x10, max=128)  # 7-bit: 0-127
+        with self.assertRaises(ValueError):
+            m.record(0x10, cc=1, resolution=14, max=16384)
         with self.assertRaises(ValueError):
             m.build({"controls": {"knob25": {}}})
         with self.assertRaises(ValueError):

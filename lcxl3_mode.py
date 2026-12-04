@@ -19,6 +19,8 @@ row first), each with any of:
     "relative": true for a knob sending relative values (knobs only)
     "resolution": 7 (the default) or 14 (a 14-bit CC: 0-31, paired with
                32-63 by MIDI's rule)
+    "min", "max": the values it sends at its ends (a button: off and on);
+               0-127, or 0-16383 at 14 bits; the default, the whole range
 
 Controls left out keep Components' defaults for a new mode: knobs CC
 13-36, faders 5-12, buttons 37-52, the default channel, each row's
@@ -104,14 +106,15 @@ def default_colour(cid):
 
 
 def record(cid, cc=None, channel="default", colour=None, toggle=False,
-           relative=False, resolution=7):
+           relative=False, resolution=7, min=None, max=None):
     """A control's record. 7-bit (11 bytes):
 
-        49 <id> 02 <colour> <type> <channel byte> <flags> 00 <cc> 7F 00
+        49 <id> 02 <colour> <type> <channel byte> <flags> 00 <cc> <max> <min>
 
-    14-bit (14 bytes; its range bytes as Components writes a full range):
+    14-bit (14 bytes; max and min each as two 7-bit bytes, low first):
 
-        4C <id> 06 <colour> <type> <channel byte> <flags> 00 <cc> 00 7F 7F 00 00
+        4C <id> 06 <colour> <type> <channel byte> <flags> 00 <cc> 00
+           <max low> <max high> <min low> <min high>
 
     type: 00 a knob or fader, 03 a button. channel byte: the channel less
     one (0-15), plus 20 for a toggle button; for the mode's default
@@ -145,12 +148,18 @@ def record(cid, cc=None, channel="default", colour=None, toggle=False,
         flags |= BUTTON_FLAG
     if relative:
         flags |= RELATIVE
+    top = 16383 if resolution == 14 else 127
+    lo = 0 if min is None else min
+    hi = top if max is None else max
+    for what, v in (("min", lo), ("max", hi)):
+        if not (isinstance(v, int) and 0 <= v <= top):
+            raise ValueError(f"{IDS[cid]}: {what} {v!r} isn't 0-{top}")
     head = [cid, colour, BUTTON_TYPE if button else 0x00,
             number | (TOGGLE if toggle else 0), flags, 0x00, cc]
     if resolution == 14:
         return bytes([RECORD_14, head[0], KIND_14] + head[1:]
-                     + [0x00, 0x7F, 0x7F, 0x00, 0x00])
-    return bytes([RECORD, head[0], KIND_7] + head[1:] + [0x7F, 0x00])
+                     + [0x00, hi & 0x7F, hi >> 7, lo & 0x7F, lo >> 7])
+    return bytes([RECORD, head[0], KIND_7] + head[1:] + [hi, lo])
 
 
 def label(cid, text):
@@ -254,17 +263,19 @@ def decode_group(msg, at, ids, mode):
             c["relative"] = True
         if length == RECORD_14_LEN:
             c["resolution"] = 14
-            tail_ok = (r[2] == KIND_14 and r[9:] == bytes([0, 0x7F, 0x7F,
-                                                           0, 0]))
+            hi, lo, top = r[10] | r[11] << 7, r[12] | r[13] << 7, 16383
+            tail_ok = r[2] == KIND_14 and r[9] == 0x00
         else:
-            tail_ok = r[2] == KIND_7 and r[9] == 0x7F and r[10] == 0x00
+            hi, lo, top = r[9], r[10], 127
+            tail_ok = r[2] == KIND_7
+        if (lo, hi) != (0, top):
+            c["min"], c["max"] = lo, hi
         known = (tail_ok and r[7] == 0x00
                  and kind in (0x00, BUTTON_TYPE)
                  and flags & ~(DEFAULT_CHANNEL | BUTTON_FLAG
                                | RELATIVE) == 0)
         if not known:
-            # Settings this tool doesn't know yet (a range other than
-            # the full one, say): kept raw.
+            # Bytes this tool doesn't know the meaning of: kept raw.
             c["raw"] = r.hex(" ")
         mode["controls"][IDS[cid]] = c
     for cid in ids:

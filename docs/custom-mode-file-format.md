@@ -17,8 +17,8 @@ Each fact is marked by how it was established:
   *Credits*), not checked here.
 - **[unknown]**: constant in every file seen; its meaning isn't known.
 
-The byte-level checks are in `tests/test_lcxl3_mode.py`. Nine files
-decode and build back byte for byte, seven of them Components exports.
+The byte-level checks are in `tests/test_lcxl3_mode.py`. Ten files
+decode and build back byte for byte, eight of them Components exports.
 One of them is the example mode built by `lcxl3_mode.py`, imported,
 sent to the controller and exported again (`tests/fixtures/`).
 
@@ -82,7 +82,7 @@ what the device sends back when a mode is read **[audiocontrol]**.)
 ### 7-bit (11 bytes)
 
 ```
-49 <id> 02 <colour> <type> <channel> <flags> 00 <cc> 7F 00
+49 <id> 02 <colour> <type> <channel> <flags> 00 <cc> <max> <min>
 ```
 
 | Byte | Value | Meaning |
@@ -94,10 +94,13 @@ what the device sends back when a mode is read **[audiocontrol]**.)
 | 4 | `00` / `03` | `00` a knob or fader, `03` a button **[export]** |
 | 5 | see below | its MIDI channel, and toggle **[export]** |
 | 6 | see below | flags: default channel, button **[export]** |
-| 7 | `00` | the low end of its range (audiocontrol: the minimum) **[audiocontrol]** |
+| 7 | `00` | always `00` **[unknown]** |
 | 8 | `00`-`7F` | its CC number **[export]** |
-| 9 | `7F` | the high end of its range (audiocontrol: the maximum) **[audiocontrol]** |
-| 10 | `00` | **[unknown]** |
+| 9 | `00`-`7F` | the value it sends at the top of its travel (a button: on); `7F` by default **[export]** |
+| 10 | `00`-`7F` | the value at the bottom (a button: off); `00` by default **[export]** |
+
+The range was checked with knobs set to 10-100 and 20-64, and a toggle
+button set to send 5 off and 120 on **[export]**.
 
 ### Byte 5: the channel, and toggle
 
@@ -117,6 +120,12 @@ what the device sends back when a mode is read **[audiocontrol]**.)
 | `10` | a button **[export]** |
 | `02` | a **relative** knob: Components' *Advanced* setting (knobs only) **[export]** |
 
+A relative knob sends **64 plus the change** on its CC and channel: 65
+for one step clockwise, 63 for one anticlockwise. Turned quickly it
+sends larger steps: 66 or 68 (+2, +4), and 62 or 60 (-2, -4). This is
+the same encoding as DAW mode's relative encoders **[checked on the
+controller]**.
+
 So, for example **[export]**:
 
 | Record | Control |
@@ -132,14 +141,18 @@ So, for example **[export]**:
 Components' *Advanced* settings can make any control 14-bit **[export]**:
 
 ```
-4C <id> 06 <colour> <type> <channel> <flags> 00 <cc> 00 7F 7F 00 00
+4C <id> 06 <colour> <type> <channel> <flags> 00 <cc> 00 <max lo> <max hi> <min lo> <min hi>
 ```
 
 As the 7-bit record, but:
 
 - byte 2 is `06`, not `02`;
-- the end is `00 7F 7F 00 00`, not `7F 00`, and `7F 7F` is probably the
-  14-bit maximum, 16383.
+- byte 9 is `00` **[unknown]**;
+- the maximum and minimum are 14-bit values (0-16383), each as two 7-bit
+  bytes, low first **[export]**.
+
+A full range is `7F 7F 00 00` (16383 and 0). Set to 1000-10000 it was
+`10 4E 68 07`: 16 + 78×128 = 10000, and 104 + 7×128 = 1000.
 
 The CC is 0-31: MIDI pairs a 14-bit controller's CC n (the high 7 bits)
 with n+32 (the low 7). Components set the CC to 31 when 14-bit was chosen
@@ -147,13 +160,10 @@ with n+32 (the low 7). Components set the CC to 31 when 14-bit was chosen
 
 ### Not decoded yet
 
-- **Relative encoding:** which relative encoding a relative knob sends
-  (two's complement, offset 64...) isn't known yet. Turn one and look at
-  the values.
-- **Ranges:** the meaning of the 14-bit record's last bytes beyond a
-  full range, and of 7-bit ranges other than 0-127, isn't known.
-  `lcxl3_mode.py decode` keeps the raw record of any control it doesn't
-  fully understand (`"raw"` in its output). Contributions welcome.
+- **Byte 7** of every record, and **byte 9** of a 14-bit one, have
+  always been `00`. What they're for isn't known.
+  `lcxl3_mode.py decode` keeps the raw record of any control whose bytes
+  it doesn't recognise (`"raw"` in its output). Contributions welcome.
 
 ## A label
 
@@ -212,5 +222,8 @@ The audiocontrol project (Orion Letizi and contributors, Apache-2.0),
 `modules/launch-control-xl3/docs/PROTOCOL.md`, documented the read and
 write commands, the name, and the labels first. Its notes were the
 starting point here. This document adds the channel, toggle, colour,
-button, default-channel, relative and 14-bit encoding, the records'
-length byte, and the file's layout of groups.
+button, default-channel, relative, 14-bit and range encoding, the
+records' length byte, and the file's layout of groups. (The audiocontrol
+notes give a read-back layout with the minimum before the CC. In files
+exported by Components, the maximum and then the minimum come after
+it.)
