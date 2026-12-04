@@ -13,6 +13,8 @@ Each fact is marked by how it was established:
 - **[round trip]**: files written by `lcxl3_mode.py` were imported into
   Components, sent to the controller and used, and Components exported
   them back unchanged.
+- **[checked on the controller]**: the controller, playing the mode, was
+  seen to send it.
 - **[audiocontrol]**: from the audiocontrol project's protocol notes (see
   *Credits*), not checked here.
 - **[unknown]**: constant in every file seen; its meaning isn't known.
